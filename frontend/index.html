@@ -21,6 +21,10 @@
         <span>or click to choose a file (PDF or DOCX, max 5 MB)</span>
         <span id="file-name" class="file-name">No file chosen</span>
       </label>
+            <div class="row" style="margin-top:14px">
+        <label for="city-input">Preferred city (optional):</label>
+        <input id="city-input" type="text" maxlength="60" placeholder="e.g. Chennai, Coimbatore, Kochi">
+      </div>
       <button id="analyze-btn" class="btn" disabled>Analyze my resume</button>
       <p id="loading" class="muted hidden">Analyzing your resume... this can take a few seconds.</p>
       <p id="error" class="error"></p>
@@ -37,6 +41,7 @@
       <div id="roles" class="grid"></div>
 
       <h2>Matching job openings</h2>
+      <p id="jobs-note" class="muted"></p>  
       <div id="jobs" class="grid"></div>
     </section>
 

@@ -81,6 +81,7 @@ $("analyze-btn").addEventListener("click", async () => {
 
   const form = new FormData();
   form.append("file", selectedFile);
+    form.append("city", $("city-input") ? $("city-input").value.trim() : "");
 
   try {
     const res = await fetch(API + "/analyze", { method: "POST", body: form });
@@ -132,6 +133,9 @@ function renderResults(data) {
 
   const jobsBox = $("jobs");
   jobsBox.replaceChildren();
+    $("jobs-note").textContent =
+    "Jobs come from a public Indian job dataset, so some may no longer be open. " +
+    "Use the link to find current openings. " + (data.jobs_note || "");
   if (!data.jobs.length) {
     jobsBox.appendChild(el("p", "muted", "No matching jobs found."));
   }
@@ -149,7 +153,7 @@ function renderResults(data) {
       card.appendChild(el("div", "label", "Skills to learn"));
       card.appendChild(chips(j.skills_to_learn, "need"));
     }
-    const link = makeLink("View and apply →", j.url, "link");
+        const link = makeLink(j.link_text || "View and apply →", j.url, "link");
     if (link) {
       const p = el("p");
       p.appendChild(link);

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from resume_parser import extract_text, extract_skills
 from role_matcher import recommend_roles
-from job_matcher import match_jobs
+from job_matcher import match_jobs, city_job_count
 from skill_gap import skill_gap, available_roles
 
 app = FastAPI(title="Smart Hire API")
@@ -69,8 +69,13 @@ def analyze(file: UploadFile = File(...)):
         raise HTTPException(422, "No known skills were found in this resume.")
 
     role_result = recommend_roles(text)
+
+    city = location.strip()[:60]
     try:
-        jobs = match_jobs(text, top_n=10)
+        jobs = match_jobs(text, top_n=10, city=city)
+        note = ""
+        if city and city_job_count(city) < 3:
+            note = f"Not many jobs found in {city}, so these are from other places too."
     except FileNotFoundError as e:
         raise HTTPException(503, str(e))
 
@@ -78,6 +83,7 @@ def analyze(file: UploadFile = File(...)):
         "skills": skills,
         "roles": role_result["roles"],
         "jobs": jobs,
+        "jobs_note": note,
     }
 
 

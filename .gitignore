@@ -6,3 +6,4 @@ backend/data/jobs_index.pkl
 backend/data/job_embeddings.npy
 backend/data/test_resumes/
 .env
+backend/data/india_jobs/
