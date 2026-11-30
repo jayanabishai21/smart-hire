@@ -1,7 +1,7 @@
 import os
 import tempfile
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -36,7 +36,7 @@ def roles():
 
 
 @app.post("/analyze")
-def analyze(file: UploadFile = File(...)):
+def analyze(file: UploadFile = File(...), city: str = Form("")):
     """Feature 1 + 2: upload a resume, get skills, roles and matching jobs."""
     name = (file.filename or "").lower()
     if not name.endswith(ALLOWED_TYPES):
@@ -70,7 +70,7 @@ def analyze(file: UploadFile = File(...)):
 
     role_result = recommend_roles(text)
 
-    city = location.strip()[:60]
+    city = (city or "").strip()[:60]
     try:
         jobs = match_jobs(text, top_n=10, city=city)
         note = ""

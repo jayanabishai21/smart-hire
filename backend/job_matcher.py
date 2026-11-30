@@ -1,16 +1,24 @@
+import os
 import re
 import sys
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
+from scipy import sparse
 
 from resume_parser import extract_skills
 
 DATA_DIR = Path(__file__).parent / "data"
 JOBS_DIR = DATA_DIR / "india_jobs"           # put your Kaggle CSV files here
-INDEX_FILE = DATA_DIR / "jobs_index.pkl"     # saved job table
-EMB_FILE = DATA_DIR / "job_embeddings.npy"   # saved job "meaning numbers"
+
+# "full" = smart meaning-based matching (needs about 1.5 GB of memory)  -> for your own computer
+# "lite" = word-based matching (tiny memory)                            -> for free hosting
+LITE = os.getenv("SMARTHIRE_MODE", "full").strip().lower() == "lite"
+INDEX_FILE = DATA_DIR / ("jobs_index_lite.pkl" if LITE else "jobs_index.pkl")                  # saved job table
+VECTORS_FILE = DATA_DIR / ("job_vectors_lite.npz" if LITE else "job_embeddings.npy")           # saved job numbers
+TFIDF_FILE = DATA_DIR / "jobs_tfidf_lite.pkl"                                                  # lite mode only
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 _model = None
@@ -20,6 +28,7 @@ MAX_JOBS = 8000                    # keep the index small and fast
 MIN_SKILLS_PER_JOB = 2             # keep only jobs that mention at least 2 skills from skills.csv
 SOUTH_BOOST = 0.10                 # extra ranking score for jobs in South India
 FRESHER_PENALTY_PER_YEAR = 0.06    # ranking penalty per year of required experience above 1 (max 0.30)
+LITE_SCALE = 0.5                   # lite mode: word-similarity that counts as a "perfect" match
 SOURCE_LABEL = "Indian job dataset (Kaggle)"
 
 # ---------- South India ----------
@@ -85,7 +94,7 @@ def min_years(text):
 
 
 def get_model():
-    """Load the embedding model only once (it is slow to load)."""
+    """Load the embedding model only once (it is slow to load). Full mode only."""
     global _model
     if _model is None:
         from sentence_transformers import SentenceTransformer
@@ -94,7 +103,7 @@ def get_model():
 
 
 def job_text(title, skills, description):
-    """The text that represents one job for the embedding model."""
+    """The text that represents one job."""
     return f"{title}. Skills: {', '.join(skills)}. {description[:800]}"
 
 
@@ -188,36 +197,53 @@ def build_job_index():
     print("Top cities:", df["location"].map(primary_city).value_counts().head(8).to_dict())
 
     texts = [job_text(t, s, d) for t, s, d in zip(df["job_title"], df["job_skills"], df["job_description"])]
-    print("\nCreating embeddings (a few minutes)...")
-    embs = get_model().encode(texts, batch_size=32, show_progress_bar=True, normalize_embeddings=True)
+    if LITE:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        print("\nLite mode: building word vectors...")
+        vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=30000,
+                              sublinear_tf=True, min_df=2)
+        sparse.save_npz(VECTORS_FILE, vec.fit_transform(texts))
+        joblib.dump(vec, TFIDF_FILE)
+    else:
+        print("\nCreating embeddings (a few minutes)...")
+        embs = get_model().encode(texts, batch_size=32, show_progress_bar=True, normalize_embeddings=True)
+        np.save(VECTORS_FILE, embs)
 
-    df.to_pickle(INDEX_FILE)
-    np.save(EMB_FILE, embs)
-    print("Done! Saved the job index.")
+    df.drop(columns=["job_description"]).to_pickle(INDEX_FILE)     # descriptions are not needed after this
+    print("Done! Saved the job index (" + ("lite" if LITE else "full") + " mode).")
 
 
 # ---------- 3. Load the saved index ----------
 _jobs = None
-_job_embs = None
+_vectors = None
+_tfidf = None
 
 
 def load_index():
-    global _jobs, _job_embs
+    global _jobs, _vectors, _tfidf
     if _jobs is None:
         if not INDEX_FILE.exists():
-            raise FileNotFoundError("Job index not found. Run:  python backend/job_matcher.py build")
+            raise FileNotFoundError("Job index not found. Run:  python backend/job_matcher.py build"
+                                    + ("  (lite mode)" if LITE else ""))
         _jobs = pd.read_pickle(INDEX_FILE)
-        _job_embs = np.load(EMB_FILE)
-    return _jobs, _job_embs
+        if LITE:
+            _vectors = sparse.load_npz(VECTORS_FILE).tocsr()
+            _tfidf = joblib.load(TFIDF_FILE)
+        else:
+            _vectors = np.load(VECTORS_FILE)
+    return _jobs, _vectors
 
 
 # ---------- 4. Score and rank jobs ----------
 def _rank(resume_text, resume_skills, jobs, job_embs, top_n):
-    # The model reads only about the first 200 words, so we put the skills FIRST
+    # The skills go FIRST (the full-mode model reads only about the first 200 words)
     query = "Skills: " + ", ".join(resume_skills) + ". " + resume_text[:1000]
-    resume_emb = get_model().encode(query, normalize_embeddings=True)
-
-    meaning = np.clip((job_embs @ resume_emb - 0.15) / 0.45, 0, 1)       # similarity of meaning, 0 to 1
+    if LITE:
+        cos = (job_embs @ _tfidf.transform([query]).T).toarray().ravel()
+        meaning = np.clip(cos / LITE_SCALE, 0, 1)                         # word similarity, 0 to 1
+    else:
+        resume_emb = get_model().encode(query, normalize_embeddings=True)
+        meaning = np.clip((job_embs @ resume_emb - 0.15) / 0.45, 0, 1)    # similarity of meaning, 0 to 1
 
     resume_set = set(resume_skills)
     base, have_list, learn_list = [], [], []

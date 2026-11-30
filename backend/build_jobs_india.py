@@ -134,6 +134,7 @@ def main():
             "formatted_experience_level": experience_level(r["Job Experience Required"]),
             "skills_desc": ", ".join(key_skills),
             "skills": ", ".join(skills),
+            "is_south": bool(south_cities),
         })
 
     out = pd.DataFrame(rows)
