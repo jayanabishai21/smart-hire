@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+pdfplumber
+python-docx
+pandas
+numpy
+scipy
+joblib
+scikit-learn==1.6.1

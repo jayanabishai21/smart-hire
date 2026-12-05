@@ -1,5 +1,8 @@
 // Address of your backend. Change this when you deploy the backend online.
-const API = "http://127.0.0.1:8000";
+// Uses your local backend on your computer, and the hosted backend on the internet
+const API = ["localhost", "127.0.0.1"].includes(location.hostname)
+  ? "http://127.0.0.1:8000"
+  : "https://YOUR-API-NAME.onrender.com";   // you will fill this in after Part 5
 
 let currentSkills = [];
 let selectedFile = null;
@@ -93,7 +96,7 @@ $("analyze-btn").addEventListener("click", async () => {
   } catch (err) {
     $("error").textContent =
       err instanceof TypeError
-        ? "Cannot reach the server. Is the backend running?"
+        ? "Cannot reach the server. On free hosting it can take about a minute to wake up. Wait a moment and try again."
         : err.message;
   } finally {
     $("loading").classList.add("hidden");

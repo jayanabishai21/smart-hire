@@ -13,9 +13,10 @@ from skill_gap import skill_gap, available_roles
 app = FastAPI(title="Smart Hire API")
 
 # Allow the website (frontend) to call this API from the browser
+ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],        # during development; restrict to your site when you deploy
+    allow_origins=ORIGINS,       # during development; restrict to your site when you deploy
     allow_methods=["*"],
     allow_headers=["*"],
 )
