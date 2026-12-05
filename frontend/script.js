@@ -1,8 +1,9 @@
 // Address of your backend. Change this when you deploy the backend online.
 // Uses your local backend on your computer, and the hosted backend on the internet
-const API = ["localhost", "127.0.0.1"].includes(location.hostname)
-  ? "http://127.0.0.1:8000"
-  : "https://YOUR-API-NAME.onrender.com";   // you will fill this in after Part 5
+const API =
+  location.hostname === "localhost" || location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8000"
+    : "https://smart-hire-dwcx.onrender.com";
 
 let currentSkills = [];
 let selectedFile = null;
